@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<title>Wabenland</title>
+<meta name="description" content="Wabenland, das Inselspiel für zwei Tablets.">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#7fd0e8">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Wabenland">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="format-detection" content="telephone=no">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-180.png">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="preload" href="vendor/baloo-2-latin-800-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="style.css">
+<style id="fotos"></style>
+<script type="module" src="main.js"></script>
+</head>
+<body>
+<div id="welt"></div>
+<main id="hud" hidden>
+  <button type="button" id="foe" class="plate panel" data-a="open:punkte" aria-label="Punkte ansehen"></button>
+  <div id="top" aria-live="polite"></div>
+  <button type="button" id="me" class="plate panel" data-a="open:punkte" aria-label="Punkte ansehen"></button>
+  <nav id="chips"></nav>
+  <div id="build"></div>
+  <button type="button" id="blick" class="rund" data-a="blick" aria-label="Ganze Insel zeigen" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><g stroke="#5b341c" stroke-width="1.5" stroke-linejoin="round" fill="none"><path d="M3 8V3h5M16 3h5v5M21 16v5h-5M8 21H3v-5" stroke-width="2.4" stroke-linecap="round"/><path d="m12 7 4.300 2.500v5L12 17l-4.300-2.500v-5z" fill="#9ccc52"/></g></svg></button>
+  <div id="dice" class="panel"></div>
+  <div id="hand"></div>
+  <div id="act"></div>
+</main>
+<div id="pin" hidden></div>
+<div id="bild"></div>
+<div id="dlg" hidden></div>
+<div id="news" role="status" hidden></div>
+<div id="wurf" aria-hidden="true" hidden></div>
+<div id="fx" aria-hidden="true"></div>
+<div id="netz" class="panel" role="status" hidden></div>
+<div id="toast" role="status" hidden></div>
+<div id="drehen"><svg viewBox="0 0 120 120" aria-hidden="true"><g stroke="#6b3a12" stroke-width="4.500" stroke-linejoin="round" stroke-linecap="round"><g class="dreh"><rect x="37" y="28" width="46" height="64" rx="8" fill="#fff8e6"/><path d="M44 38h32v44H44z" fill="#8fdcea" stroke-width="3"/><path d="m60 49 10 5.800v11.400L60 72l-10-5.800V54.800z" fill="#ffc83a" stroke-width="3"/></g><path d="M22 34A46 46 0 0 1 56 14M56 14l-9-6M56 14l-7 8M98 86a46 46 0 0 1-34 20M64 106l9 6M64 106l7-8" fill="none"/></g></svg><b>Bitte dreh das Tablet</b><span>Wabenland spielt man quer.</span></div>
+<noscript>Wabenland braucht JavaScript.</noscript>
+</body>
+</html>
