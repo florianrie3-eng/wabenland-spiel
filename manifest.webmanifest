@@ -1,7 +1,7 @@
 {
   "name": "Wabenland",
   "short_name": "Wabenland",
-  "description": "Das Inselspiel für zwei",
+  "description": "Das Inselspiel für 2 bis 6 Personen",
   "lang": "de",
   "start_url": "./",
   "scope": "./",

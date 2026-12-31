@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Wabenland</title>
-<meta name="description" content="Wabenland, das Inselspiel für zwei Tablets.">
+<meta name="description" content="Wabenland, das Inselspiel für 2 bis 6 Personen.">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="theme-color" content="#7fd0e8">
 <meta name="mobile-web-app-capable" content="yes">
@@ -14,17 +14,17 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon-180.png">
 <link rel="apple-touch-icon" href="icon-180.png">
-<link rel="preload" href="v/20261231-164632/vendor/baloo-2-latin-800-normal.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="v/20261231-164632/style.css">
+<link rel="preload" href="v/20261231-172637/vendor/baloo-2-latin-800-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="v/20261231-172637/style.css">
 <style id="fotos"></style>
-<script type="module" src="v/20261231-164632/main.js"></script>
+<script type="module" src="v/20261231-172637/main.js"></script>
 </head>
 <body>
 <div id="welt"></div>
 <main id="hud" hidden>
-  <button type="button" id="foe" class="plate panel" data-a="open:punkte" aria-label="Punkte ansehen"></button>
+  <div id="foe"></div>
   <div id="top" aria-live="polite"></div>
-  <button type="button" id="me" class="plate panel" data-a="open:punkte" aria-label="Punkte ansehen"></button>
+  <div id="me"></div>
   <nav id="chips"></nav>
   <div id="build"></div>
   <button type="button" id="blick" class="rund" data-a="blick" aria-label="Ganze Insel zeigen" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><g stroke="#5b341c" stroke-width="1.5" stroke-linejoin="round" fill="none"><path d="M3 8V3h5M16 3h5v5M21 16v5h-5M8 21H3v-5" stroke-width="2.4" stroke-linecap="round"/><path d="m12 7 4.300 2.500v5L12 17l-4.300-2.500v-5z" fill="#9ccc52"/></g></svg></button>

@@ -481,6 +481,17 @@ export class World {
     }
 }
 if (Symbol.dispose) World.prototype[Symbol.dispose] = World.prototype.free;
+
+/**
+ * How many fields the island gets.
+ * @param {number} players
+ * @param {number} target
+ * @returns {number}
+ */
+export function fields(players, target) {
+    const ret = wasm.fields(players, target);
+    return ret >>> 0;
+}
 function __wbg_get_imports() {
     const import0 = {
         __proto__: null,

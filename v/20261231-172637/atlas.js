@@ -13,5 +13,5 @@ export function makeAtlas() {
   const c = document.createElement('canvas'); c.width = 2048; c.height = 1024; const g = c.getContext('2d'); g.textAlign = 'center'; const at = (i, f) => { g.save(); g.translate((i % 8) * 256 + 128, (i >> 3) * 256 + 128); f(); g.restore(); };
   for (let n = 2; n <= 12; n++) if (n !== 7) at(n - 2, () => number(g, n));
   at(11, () => sign(g, '3:1', 'alles')); ['Holz', 'Lehm', 'Wolle', 'Korn', 'Erz'].forEach((w, i) => at(12 + i, () => sign(g, '2:1', w))); [4, 5, 9, 10, 8].forEach((n, i) => at(17 + i, () => sign(g, n, 'Fisch', true)));
-  at(22, () => dot(g, [[0, 1], [.6, .85], [1, 0]])); at(23, () => dot(g, [[0, 1], [.25, .45], [.6, .1], [1, 0]])); return c;
+  at(24, () => sign(g, '?', 'Fisch', true)); at(22, () => dot(g, [[0, 1], [.6, .85], [1, 0]])); at(23, () => dot(g, [[0, 1], [.25, .45], [.6, .1], [1, 0]])); return c;
 }
