@@ -1,4 +1,5 @@
-// Link between exactly two browsers: WebRTC data channel, PeerJS only for finding each other.
+// Links between a host (seat 0) and up to five guests (seats 1..n), star shaped: WebRTC data channels,
+// PeerJS only for finding each other.
 // Frames on the channel (strings): 'p' ping, 'h' hello (guest), 'y' welcome, 'v' seat taken (host),
 // '+' message part, '.' last message part.
 const PREFIX = 'wabenland-v1-';
@@ -104,7 +105,7 @@ class End {
     clearInterval(this.clock);
     clearTimeout(this.timer);
     this.listen('removeEventListener');
-    this.link?.drop();
+    this.link?.drop(); // guest only, the host drops its own
     this.pending?.forEach(l => l.drop()); // no join() after close()
     const peer = this.peer;
     setTimeout(() => peer?.destroy(), 100);
@@ -112,9 +113,10 @@ class End {
 }
 
 export class Host extends End {
-  constructor(code, token, cb) {
+  // tokens: one entry per guest seat (index 0 = seat 1), null = free seat
+  constructor(code, tokens, cb) {
     super();
-    Object.assign(this, { id: PREFIX + code.toUpperCase(), token, cb, link: null, peer: null, since: 0, banned: null, said: '', pending: new Set() });
+    Object.assign(this, { id: PREFIX + code.toUpperCase(), tokens: [...tokens], links: tokens.map(() => null), banned: tokens.map(() => null), cb, peer: null, since: 0, said: '', pending: new Set() });
     this.register();
   }
   async register() {
@@ -136,19 +138,19 @@ export class Host extends End {
   }
   say(type) {
     const text = troubleText(type);
-    if (this.closed || this.link || text === this.said) return;
+    if (this.closed || this.links.some(Boolean) || text === this.said) return;
     this.said = text;
     this.cb.trouble?.(text);
   }
   incoming(conn) {
-    if (this.closed || conn.serialization !== 'raw' || this.pending.size >= 8) return conn.close();
+    if (this.closed || conn.serialization !== 'raw' || this.pending.size >= 12) return conn.close();
     this.pending.add(new Link(conn, (l, t, body) => this.frame(l, t, body), l => this.dead(l)));
   }
   frame(link, type, body) {
-    if (type === 'h' && link !== this.link) return this.hello(link, body);
-    if (link !== this.link || (type !== '+' && type !== '.')) return;
+    if (this.pending.has(link)) { if (type === 'h') this.hello(link, body); return; }
+    if (type !== '+' && type !== '.') return;
     const obj = link.collect(type, body);
-    if (obj) this.cb.message?.(obj);
+    if (obj) this.cb.message?.(link.seat, obj);
   }
   hello(link, body) {
     let h;
@@ -156,45 +158,68 @@ export class Host extends End {
     const { token, name } = h || {};
     if (typeof token !== 'string' || !token || token.length > 64 || typeof name !== 'string') return link.fail();
     this.pending.delete(link);
-    if (token === this.banned || (this.token && token !== this.token)) { link.frame('v'); return link.drop(1000); }
-    this.link?.drop();
-    this.link = link;
-    this.token = link.token = token;
-    this.banned = null;
+    let i = this.tokens.indexOf(token); // own seat first, else the lowest free one
+    if (i < 0) i = this.tokens.indexOf(null);
+    if (i < 0 || this.banned.includes(token)) { link.frame('v'); return link.drop(1000); }
+    this.links[i]?.drop();
+    this.links[i] = link;
+    this.tokens[i] = link.token = token;
+    this.banned[i] = null;
+    link.seat = i + 1;
     link.frame('y');
-    this.cb.join?.({ name: name.slice(0, 16), token });
-    this.cb.online?.(true);
+    this.cb.join?.({ seat: i + 1, name: name.slice(0, 16), token });
+    this.cb.online?.(i + 1, true);
   }
   dead(link) {
     this.pending.delete(link);
-    if (link !== this.link) return;
-    this.link = null;
-    this.cb.online?.(false);
+    const i = this.links.indexOf(link);
+    if (i < 0) return;
+    this.links[i] = null;
+    this.cb.online?.(i + 1, false);
   }
   tick(now) {
     for (const l of this.pending) l.tick(now, DEAD);
-    this.link?.tick(now, DEAD);
+    for (const l of this.links) l?.tick(now, DEAD);
     const p = this.peer;
     // registration that hangs: give up on this socket, 'disconnected' schedules the next try
     if (p && !p.destroyed && !p.disconnected && !p.open && now - this.since > DEAD) p.disconnect();
   }
   resume() {
-    this.tick(Date.now()); // drops a link that died while we slept
-    if (this.link) return this.link.frame('p');
-    // the broker socket may be silently dead after sleep: register afresh
+    this.tick(Date.now()); // drops links that died while we slept
+    for (const l of this.links) l?.frame('p');
+    if (this.peer?.open && this.links.every(Boolean)) return;
+    // somebody may want to come in and the broker socket may be silently dead after sleep:
+    // register afresh (open data channels do not care)
     if (this.peer?.open) this.peer.disconnect();
     this.now(() => this.register());
   }
-  send(obj) { this.link?.message(obj); }
-  freeSeat() {
-    this.token = null;
-    const link = this.link;
+  send(seat, obj) { this.links[seat - 1]?.message(obj); }
+  // Sends the tablet on this seat away; the caller decides what happens to the seat.
+  turnAway(i) {
+    const link = this.links[i];
     if (!link) return;
-    this.banned = link.token; // otherwise the old tablet would grab the seat again at once
     link.frame('v');
     link.drop(1000);
-    this.link = null;
-    this.cb.online?.(false);
+    this.links[i] = null;
+    this.cb.online?.(i + 1, false);
+  }
+  freeSeat(seat, ban = true) {
+    const i = seat - 1;
+    if (!(i >= 0 && i < this.tokens.length)) return;
+    if (ban && this.tokens[i]) this.banned[i] = this.tokens[i]; // otherwise the old tablet would grab a seat again at once
+    this.tokens[i] = null;
+    this.turnAway(i);
+  }
+  seats(n) {
+    while (this.tokens.length > n) {
+      this.turnAway(this.tokens.length - 1);
+      for (const a of [this.tokens, this.links, this.banned]) a.pop();
+    }
+    while (this.tokens.length < n) for (const a of [this.tokens, this.links, this.banned]) a.push(null);
+  }
+  close() {
+    this.links.forEach(l => l?.drop());
+    super.close();
   }
 }
 

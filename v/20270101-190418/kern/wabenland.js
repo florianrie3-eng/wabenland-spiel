@@ -29,6 +29,19 @@ export class Game {
         }
     }
     /**
+     * What a computer player wants to do next: {p, a}, or nothing when people have to act. Who answers an offer first changes from turn to turn.
+     * @returns {string | undefined}
+     */
+    bot() {
+        const ret = wasm.game_bot(this.__wbg_ptr);
+        let v1;
+        if (ret[0] !== 0) {
+            v1 = getStringFromWasm0(ret[0], ret[1]);
+            wasm.__wbindgen_free(ret[0], ret[1] * 1, 1);
+        }
+        return v1;
+    }
+    /**
      * @param {number} p
      * @returns {string}
      */
@@ -198,6 +211,19 @@ export class Rules {
         return ret[0] >>> 0;
     }
     /**
+     * @param {string} k
+     * @returns {number}
+     */
+    max(k) {
+        const ptr0 = passStringToWasm0(k, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+        const len0 = WASM_VECTOR_LEN;
+        const ret = wasm.rules_max(this.__wbg_ptr, ptr0, len0);
+        if (ret[2]) {
+            throw takeFromExternrefTable0(ret[1]);
+        }
+        return ret[0] >>> 0;
+    }
+    /**
      * @param {string} view
      */
     constructor(view) {
@@ -246,6 +272,13 @@ export class Rules {
         var v2 = getArrayU32FromWasm0(ret[0], ret[1]).slice();
         wasm.__wbindgen_free(ret[0], ret[1] * 4, 4);
         return v2;
+    }
+    /**
+     * @returns {boolean}
+     */
+    trader() {
+        const ret = wasm.rules_trader(this.__wbg_ptr);
+        return ret !== 0;
     }
 }
 if (Symbol.dispose) Rules.prototype[Symbol.dispose] = Rules.prototype.free;
@@ -481,6 +514,17 @@ export class World {
     }
 }
 if (Symbol.dispose) World.prototype[Symbol.dispose] = World.prototype.free;
+
+/**
+ * How many fields the island gets.
+ * @param {number} players
+ * @param {number} target
+ * @returns {number}
+ */
+export function fields(players, target) {
+    const ret = wasm.fields(players, target);
+    return ret >>> 0;
+}
 function __wbg_get_imports() {
     const import0 = {
         __proto__: null,
