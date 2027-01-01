@@ -16,6 +16,9 @@ export const BUILD = {
   shop: { name: 'Werkstatt', one: 'eine Werkstatt', where: 'Tippe auf ein leuchtendes Feld', text: 'Steht auf einem Feld. Es bringt dir jedes Mal 1 Karte mehr.' },
   pave: { name: 'Pflaster', one: 'ein Pflaster', where: 'Tippe auf einen deiner Wege', text: 'Kommt auf einen eigenen Weg. Er zählt beim längsten Weg doppelt.' },
   bridge: { name: 'Brücke', one: 'eine Brücke', where: 'Tippe auf eine leuchtende Kante', text: 'Führt deinen Weg an einem fremden Haus vorbei.' },
+  palace: { name: 'Honigpalast', one: 'einen Honigpalast', where: 'Tippe auf eines deiner Häuser', text: 'Wird aus einer Burg (ohne „Gebäude“ aus einem Dorf). 5 Punkte, vierfacher Ertrag, und bei einer 7 sind 3 Karten mehr sicher.' },
+  balloon: { name: 'Ballonplatz', one: 'einen Ballonplatz', where: 'Tippe auf eines deiner Häuser', text: 'Anbau an ein Haus. Ab jetzt baust du Hütten überall auf der Insel, auch ohne Weg dorthin.' },
+  kitchen: { name: 'Honigküche', one: 'eine Honigküche', where: 'Tippe auf eines deiner Häuser', text: 'Anbau an ein Haus. Einmal pro Zug tauscht dir die Bank 1 Karte gegen 1 andere.' },
   card: { name: 'Karte', one: 'eine Karte', text: 'Ziehe eine Karte vom Stapel. Niemand sonst sieht sie.' },
 };
 export const CARD = {
@@ -46,7 +49,12 @@ export const MISSION = {
   schmied: { name: 'Schmied', icon: 'erz', text: n => `Baue Häuser an ${n} verschiedenen Bergen.` },
   hafen: { name: 'Hafenmeister', icon: 'anker', text: n => `Baue Häuser an ${n} Häfen.` },
   wege: { name: 'Wegebauer', icon: 'weg', text: n => `Baue insgesamt ${n} Wege.` },
-  doerfer: { name: 'Bürgermeister', icon: 'haus', text: n => `Besitze ${n} Dörfer oder Burgen.` },
+  siedler: { name: 'Siedler', icon: 'haus', text: n => `Besitze ${n} Häuser. Es zählen Hütten, Dörfer und alles Größere.` },
+  wanderer: { name: 'Wanderer', icon: 'fahne', text: n => `Baue einen Weg, der ${n} Stück am Stück lang ist.` },
+  haendler: { name: 'Händler', icon: 'tausch', text: n => `Tausche ${n}-mal, mit der Bank oder mit den anderen.` },
+  sammler: { name: 'Sammler', icon: 'karten', text: n => `Ziehe ${n} Karten vom Stapel.` },
+  hamster: { name: 'Hamster', icon: 'korb', text: n => `Habe ${n} Rohstoffkarten gleichzeitig auf der Hand.` },
+  doerfer: { name: 'Bürgermeister', icon: 'haus', text: n => `Besitze ${n} Dörfer. Burgen zählen auch.` },
 };
 export const FISH = [
   { use: 'any', price: 2, name: 'Ein Rohstoff', icon: 'korb', text: 'Such dir einen Rohstoff aus.' },
@@ -64,9 +72,23 @@ export const EXT = {
   trader: { name: 'Wanderhändler', icon: 'schnecke', text: 'Wer neben ihm wohnt, tauscht 2 zu 1' },
   rise: { name: 'Steigende Preise', icon: 'teurer', text: 'Je mehr du baust, desto teurer wird es' },
   wind: { name: 'Rückenwind', icon: 'wind', text: 'Hilft allen, die weit zurückliegen' },
+  bloom: { name: 'Blütezeit', icon: 'bluete', text: 'Später kommen neue Gebäude und Regeln dazu' },
   extras: { name: 'Überraschungen', icon: 'geschenk', text: 'Was das ist? Lasst euch überraschen!' },
 };
+/** New rules of the second part of the game. */
+export const BLOOM = [
+  { name: 'Die Heide blüht', icon: 'bluete', text: 'Jede Heide bekommt eine Zahl. Wer dort wohnt, bekommt bei dieser Zahl das, was gerade am meisten fehlt. Sitzt der Bär dort, gibt es nichts.' },
+  { name: 'Glückspasch', icon: 'wuerfel', text: 'Zeigen beide Würfel dieselbe Zahl, bekommen alle zusätzlich 1 Karte von dem, was ihnen am meisten fehlt.' },
+];
 export const POINTS = [['bauten', 'Häuser', 'haus'], ['weg', 'Wegmeister', 'weg'], ['wache', 'Wachmeister', 'schild'], ['waben', 'Goldene Waben', 'wabe'], ['auftrag', 'Geheimauftrag', 'brief']];
+export const SKILL = [
+  { name: 'Leicht', text: 'Übersehen oft etwas und schlagen von sich aus keinen Tausch vor.' },
+  { name: 'Mittel', text: 'Spielen ordentlich, machen aber auch Fehler.' },
+  { name: 'Schwer', text: 'Denken gut mit und nutzen jede Gelegenheit.' },
+];
+/** In the order in which the bots join. */
+export const STYLE = { handel: 'handelt gern', karten: 'sammelt Karten', wege: 'baut lange Wege', haeuser: 'baut große Häuser', weite: 'breitet sich aus' };
+export const FORM = { wabe: { name: 'Wabe', text: 'rund und ausgeglichen' }, ring: { name: 'Ring', text: 'mit einem See in der Mitte' }, lang: { name: 'Lang', text: 'schmal und weit gestreckt' } };
 export const QUALITY = { auto: 'Automatisch', 0: 'Schön', 1: 'Mittel', 3: 'Sparsam' };
 
 /** One sentence per event for the history; null when it is not worth a line. `v` is the view after it happened. */
@@ -91,9 +113,11 @@ export function story(e, v) {
     case 'event': return `Ereignis: ${EVENT[e.k].name}. ${EVENT[e.k].text(e.ware)}`;
     case 'award': return e.p == null ? 'Niemand ist mehr Wegmeister.' : `${who(e.p, 'bist', 'ist')} jetzt ${e.k === 'weg' ? 'Wegmeister' : 'Wachmeister'}.`;
     case 'mission': return 'Du hast deinen Geheimauftrag geschafft.';
-    case 'over': return `${who(e.p, 'gewinnst', 'gewinnt')} die Partie!`;
+    case 'over': return v.team?.length ? `${und(all.filter(p => v.team[p] === v.team[e.p]).map(p => p === me ? 'Du' : v.players[p].name))} gewinnen die Partie!` : `${who(e.p, 'gewinnst', 'gewinnt')} die Partie!`;
     case 'star': return 'Eine Sternschnuppe fliegt über die Insel.';
     case 'wishes': return `Wünsche: ${und(e.w.map((w, p) => `${WARE[w]} für ${p === me ? 'dich' : v.players[p].name}`))}.`;
+    case 'bloom': return 'Die Blütezeit beginnt. Es gibt neue Gebäude und neue Regeln.';
+    case 'luck': return `Glückspasch! ${all.map(p => { const r = sum(e.items, p); return r.some(Boolean) ? `${who(p, 'bekommst', 'bekommt')} ${goods(r)}.` : ''; }).filter(Boolean).join(' ')}`;
     case 'wind': return `Rückenwind: ${who(e.p, 'bekommst', 'bekommt')} ${goods(sum(e.items, e.p))}.`;
     case 'found': return `${who(e.p, 'findest', 'findet')} das verlorene Schaf.`;
     case 'lamb': return 'Ein Schaf hat sich verlaufen.';
@@ -109,6 +133,7 @@ export const guide = max => [
   { id: 'ziel', name: 'Das Ziel', icon: 'pokal', pics: ['hut0', 'town0', 'hut1'], text: [
     'Ihr lebt zusammen auf einer Insel. Sammelt Rohstoffe, baut Wege, Hütten und Dörfer und tauscht miteinander.',
     'Wer zuerst genug Punkte hat, gewinnt. Wie viele ihr braucht, stellt ihr vor dem Spiel ein, von 8 bis 50. Je mehr ihr seid und je höher das Ziel, desto größer ist die Insel.',
+    'Die Form der Insel sucht ihr euch aus: eine runde Wabe, ein Ring mit einem See in der Mitte oder eine lange, schmale Insel. Am See gibt es keine Häfen.',
     '**Du gewinnst nur, wenn du selbst dran bist.** Erreichst du das Ziel, während jemand anders dran ist, musst du bis zu deinem Zug warten.'] },
   { id: 'start', name: 'Der Anfang', icon: 'fahne', pics: ['hut0', 'road0'], text: [
     'Jeder stellt zwei Hütten auf, jede mit einem Weg. Erst geht es reihum, dann rückwärts zurück. Wer als Letztes dran ist, baut also zweimal hintereinander.',
@@ -130,8 +155,22 @@ export const guide = max => [
     '**Mit der Bank:** 4 gleiche Karten gegen 1 andere.',
     '**Am Hafen:** Steht dein Haus an einem Steg, geht es günstiger. An manchen Häfen tauschst du alles 3 zu 1, an anderen einen bestimmten Rohstoff 2 zu 1.',
     '**Mit den anderen:** Schlag einen Tausch vor, allen zusammen oder nur einer Person. Wer gefragt wird, kann annehmen, ablehnen oder etwas anderes vorschlagen. Verschenken ist nicht erlaubt.'] },
+  { id: 'teams', name: 'Teams', icon: 'team', text: [
+    'Zu viert spielt ihr auf Wunsch 2 gegen 2, zu sechst 3 gegen 3. Bots zählen mit, du kannst also auch einen Bot als Partner haben.',
+    '**Eure Punkte zählen zusammen.** Deshalb ist das Ziel höher. Oben rechts siehst du immer den Stand: erst euer Team, dann die anderen. Gewonnen habt ihr, wenn ihr das Ziel zusammen erreicht und jemand von euch dran ist.',
+    'Die Teams sind abwechselnd dran. Jeder hat eigene Karten, Häuser und Wege. Mit deinem Partner tauschst du genauso wie mit allen anderen, Verschenken geht nicht. Seine geheimen Punkte kannst du sehen.',
+    'Der Bär und der Spion nehmen deinem Partner nichts weg. Auch Rückenwind und Blütezeit richten sich nach den Punkten des ganzen Teams.'] },
+  { id: 'bots', name: 'Allein und Bots', icon: 'bot', text: [
+    'Beim neuen Spiel stellst du ein, wie viele Menschen und wie viele Bots mitspielen, zusammen 2 bis 6. Allein brauchst du kein zweites Tablet und keinen Code. Bots erkennst du an diesem Zeichen neben dem Namen.',
+    '**Ehrlich:** Ein Bot sieht nur, was auch ein Mensch auf seinem Platz sehen würde. Deine Karten kennt er nicht.',
+    '**Stärke:** Leicht, mittel oder schwer, das stellst du beim neuen Spiel ein. Leichte Bots übersehen viel, schwere fast nichts.',
+    '**Charakter:** Frida Fuchs handelt gern, Ingo Igel sammelt Karten, Berta Biber baut lange Wege, Dieter Dachs baut große Häuser, und Hilde Hase breitet sich weit aus.',
+    '**Handeln:** Ein Bot nimmt einen Tausch nur an, wenn er ihm wirklich hilft. Reicht ihm dein Vorschlag nicht, macht er manchmal einen Gegenvorschlag. Mittlere und schwere Bots schlagen auch selbst etwas vor. Bei Führenden sind sie vorsichtiger, und wer fast gewonnen hat, bekommt gar nichts mehr.',
+    '**Ein Bot springt ein:** Muss jemand früher weg, tippt ihr im Menü auf „Ich muss weg“. Dann spielt ein Bot den Platz weiter, bis ihr „Selbst spielen“ antippt. Ist ein Tablet schon aus, geht das am ersten Tablet im Menü unter „Mitspieler“. Das erste Tablet muss immer an bleiben, denn dort läuft das Spiel.',
+    'Spielst du allein, warten die Bots, solange ein Fenster offen ist.'] },
   { id: 'baer', name: 'Der Honigbär', icon: 'tatze', pics: ['bear'], text: [
-    'Bei einer 7 gibt es keinen Ertrag. Wer mehr als 7 Karten auf der Hand hat, muss die Hälfte abgeben.',
+    'Bei einer 7 gibt es keinen Ertrag. Wer zu viele Karten auf der Hand hat, muss die Hälfte abgeben.',
+    '**So viele Karten sind sicher:** zu zweit 7, zu dritt 9, zu viert 11, zu fünft 13 und zu sechst 15. Denn je mehr mitspielen, desto mehr sammelt sich an, bis du wieder dran bist.',
     'Dann schickt die Person, die gewürfelt hat, den Bären auf ein anderes Feld. Dieses Feld bringt nichts, solange er dort sitzt.',
     'Wohnt dort jemand anders, nimmst du dieser Person eine zufällige Karte weg. Wohnen dort mehrere, suchst du dir jemanden aus.'] },
   { id: 'karten', name: 'Karten', icon: 'karten', cards: ['wache', 'wabe', 'haende', 'koerbe', 'ruf'], text: [
@@ -148,8 +187,11 @@ export const guide = max => [
   { id: 'neuekarten', name: 'Neue Karten', icon: 'fest', ext: 'cards', cards: ['ernte', 'brief', 'meister', 'spion', 'wetter'], text: ['Diese Karten liegen zusätzlich im Stapel. Das Erntefest bringt allen Ertrag, die am gewählten Feld wohnen.'] },
   { id: 'ereignisse', name: 'Ereignisse', icon: 'glocke', ext: 'events', events: true, text: ['Alle drei Runden passiert etwas auf der Insel. Es gilt für alle gleich.'] },
   { id: 'land', name: 'Verborgenes Land', icon: 'nebel', ext: 'hidden', text: ['Der äußere Ring der Insel liegt unter Wolken. Baust du dorthin, verschwinden die Wolken, und du bekommst 1 Karte von dem neuen Feld.', 'Beim Aufstellen am Anfang wird auch aufgedeckt, aber ohne Geschenk.'] },
-  { id: 'auftrag', name: 'Geheimaufträge', icon: 'brief', ext: 'missions', text: ['Jeder bekommt einen geheimen Auftrag, zum Beispiel an vier verschiedenen Weiden zu wohnen. Geschafft sind das 2 Punkte.', 'Die anderen erfahren davon erst am Ende. Deinen Auftrag findest du links am Rand.'] },
+  { id: 'auftrag', name: 'Geheimaufträge', icon: 'brief', ext: 'missions', text: ['Jeder bekommt einen geheimen Auftrag, zum Beispiel 6 Wege zu bauen oder 4-mal zu tauschen. Geschafft sind das 2 Punkte.', 'Die anderen erfahren davon erst am Ende. Deinen Auftrag findest du links am Rand.'] },
   { id: 'haendler', name: 'Wanderhändler', icon: 'schnecke', ext: 'trader', pics: ['snail'], text: ['Der Wanderhändler kriecht jede Runde ein Feld weiter. Wohnst du an seinem Feld, tauscht die Bank dir alles 2 zu 1.'] },
+  { id: 'bluete', name: 'Blütezeit', icon: 'bluete', ext: 'bloom', kinds: ['palace', 'balloon', 'kitchen'], text: [
+    'Hat jemand 60 % der Punkte zum Gewinnen, beginnt für **alle** die Blütezeit. Bei Ziel 25 ist das bei 15 Punkten. Es zählen nur Punkte, die alle sehen können.',
+    ...BLOOM.map(b => `**${b.name}:** ${b.text}`), 'Dazu gibt es drei neue Gebäude. Du findest sie unter „Mehr“:'] },
   { id: 'teurer', name: 'Steigende Preise', icon: 'teurer', ext: 'rise', text: [
     'Je mehr du schon gebaut hast, desto teurer wird das Nächste. Jeder hat seine eigenen Preise. Auf den Bauknöpfen siehst du immer, was es dich gerade kostet.',
     '**Wege und Hütten:** Nach je 2 Stück kostet das nächste 1 Karte mehr. Was du am Anfang umsonst aufstellst, zählt nicht mit. Ein Weg kostet höchstens 6 Karten, eine Hütte höchstens 8.',
@@ -164,6 +206,9 @@ export const guide = max => [
     'Das Spiel speichert sich nach jedem Zug von selbst, auf jedem Tablet. Ihr könnt also jederzeit aufhören: Menü, dann „Speichern und beenden“.',
     'Später tippt ihr auf dem Startbild auf „Gespeicherte Spiele“ und wählt auf allen Tablets dasselbe Spiel aus. Ihr könnt mehrere Spiele gleichzeitig angefangen haben.',
     '**Wichtig:** Das iPad räumt Webseiten auf, die man eine Woche lang nicht benutzt. Dann sind auch die gespeicherten Spiele weg. Das passiert nicht, wenn ihr Wabenland auf den Home-Bildschirm legt (Teilen-Knopf, dann „Zum Home-Bildschirm“) und immer von dort startet.'] },
+  { id: 'auswertung', name: 'Auswertung und Bestenliste', icon: 'auswertung', text: [
+    '**Auswertung:** Ist die Partie zu Ende, zeigt sie euch, wer wann vorne lag, wie oft jede Zahl gefallen ist und wer am meisten getauscht hat.',
+    '**Bestenliste:** Auf dem Startbild findest du alle Siege und Rekorde. Jedes Tablet führt seine eigene Liste mit den Partien, die darauf gespielt wurden.'] },
   { id: 'extras', name: 'Überraschungen', icon: 'geschenk', ext: 'extras', text: ['Lasst euch überraschen!'] },
 ];
 export const GOODS_INFO = ['aus dem Wald, für Wege und Hütten', 'aus der Lehmgrube, für Wege und Hütten', 'von der Weide, für Hütten und Karten', 'vom Kornfeld, für Hütten, Dörfer und Karten', 'vom Berg, für Dörfer und Karten'];

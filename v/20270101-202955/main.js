@@ -11,8 +11,13 @@ const load = k => { try { return JSON.parse(localStorage.getItem(k)); } catch { 
 const store = (k, v) => { try { v == null ? localStorage.removeItem(k) : localStorage.setItem(k, JSON.stringify(v)); return true; } catch { return false; /* private mode or full: play on without saving */ } };
 const SAVE = 'wabenland.spiel', SET = 'wabenland.wahl', random = () => Array.from(crypto.getRandomValues(new Uint32Array(3)), n => n.toString(36)).join('');
 const all = Object.fromEntries(Object.keys(T.EXT).map(k => [k, true])), old = load(SET) || {};
-Object.assign(S.set, { name: '', count: 2, target: null, sfx: true, music: true, quality: 'auto', level: 1 }, old, { ext: { ...all, ...old.ext } }); S.set.name = String(S.set.name || '').slice(0, 16);
-api.suggest = () => Object.keys(T.EXT).some(k => !['extras', 'wind', 'rise'].includes(k) && S.set.ext[k]) ? 13 : 10;
+Object.assign(S.set, { name: '', count: 2, bots: 0, target: null, sfx: true, music: true, quality: 'auto', level: 1, skill: 1, team: false, mates: [], form: 'wabe' }, old, { ext: { ...all, ...old.ext } }); S.set.name = String(S.set.name || '').slice(0, 16);
+const BOTS = ['Frida Fuchs', 'Ingo Igel', 'Berta Biber', 'Dieter Dachs', 'Hilde Hase'], botNames = () => BOTS.slice(0, S.set.bots), total = () => S.set.count + S.set.bots;
+api.suggest = () => { const big = Object.keys(T.EXT).some(k => !['extras', 'wind', 'rise', 'bloom'].includes(k) && S.set.ext[k]); return !api.teams() ? big ? 13 : 10 : total() > 4 ? big ? 30 : 25 : big ? 20 : 16; };
+api.teams = () => S.set.team && [4, 6].includes(total());
+/** The side of every seat, 0 is mine. `mates` holds the seats picked last. */
+api.sides = () => { if (!api.teams()) return []; const n = total(), k = n / 2 - 1, m = S.set.mates.filter(p => p < n).slice(-k); for (const p of [2, 4, 1, 3]) if (m.length < k && p < n && !m.includes(p)) m.unshift(p); return Array.from({ length: n }, (_, p) => p && !m.includes(p) ? 1 : 0); };
+api.mate = p => { const now = api.sides().flatMap((s, q) => q && !s ? [q] : []); if (!p || now.includes(p)) return; S.set.mates = [...now.sort((a, b) => S.set.mates.indexOf(a) - S.set.mates.indexOf(b)).slice(1), p]; api.saveSet(); links(); screen(); };
 api.target = () => S.set.target || api.suggest();
 api.saveSet = () => { store(SET, S.set); sound.set({ sfx: S.set.sfx, music: S.set.music }); if (world && wanted() !== level) makeWorld(wanted()); };
 api.play = n => sound.play(n);
@@ -27,6 +32,13 @@ function keep() {
   if (!save) return; save.at = Date.now(); save.log = S.log.slice(-120);
   if (!store(keyOf(save), save) && !warned) { warned = true; toast('Dieses Tablet kann das Spiel gerade nicht speichern. Ist der Speicher voll?'); }
 }
+/** Every finished game once, for the hall of fame of this tablet. */
+const LIST = 'wabenland.liste';
+function record(v) {
+  const l = load(LIST) || []; if (!save || l.some(q => q.g === save.g)) return; const P = v.players, side = p => v.team?.length ? v.team[p] === v.team[v.winner] : p === v.winner;
+  store(LIST, [...l, { g: save.g, at: Date.now(), round: v.round, target: v.target, team: !!v.team?.length, all: P.map((p, i) => ({ name: p.name, bot: p.bot && !p.sub, won: side(i), points: v.points[i].sum, deals: p.deals || 0, way: v.len[i] })) }].slice(-500));
+}
+api.fame = () => load(LIST) || [];
 /** What the list of saved games shows; games that cannot be read are left out. */
 function summary(s) { try { let raw = s.view; if (s.role === 'host') { const g = K.Game.load(s.game); raw = g.view(0); g.free(); } const v = JSON.parse(raw); return { g: s.g, at: s.at, names: v.players.map(p => p.name), points: v.points.map(p => p.sum), round: v.round, target: v.target }; } catch { return null; } }
 
@@ -79,7 +91,7 @@ async function photos(who) {
   if (!who.length) return; const first = !drawn.size; who.forEach(p => drawn.add(p));
   const c = document.createElement('canvas'), k = Math.min(devicePixelRatio || 1, 2) > 1 ? 1 : .8, jobs = [];
   if (first) for (const n of ['holz', 'lehm', 'wolle', 'korn', 'erz', 'gold', ...Object.keys(T.CARD).map(x => 'c_' + x)]) jobs.push([n, 288, 304]);
-  for (const p of who) for (const n of ['road', 'hut', 'town', 'castle', 'post', 'tower', 'shop', 'pave', 'bridge']) jobs.push([n + p, 230, 175]); if (first) for (const n of ['bear', 'snail', 'fisch']) jobs.push([n, 230, 200]);
+  for (const p of who) for (const n of ['road', 'hut', 'town', 'castle', 'post', 'tower', 'shop', 'pave', 'bridge', 'palace', 'balloon', 'kitchen']) jobs.push([n + p, 230, 175]); if (first) for (const n of ['bear', 'snail', 'fisch']) jobs.push([n, 230, 200]);
   if (first) jobs.splice(6, 0, ...jobs.splice(16, 3)); let photo;
   try { photo = new K.Photo(c, atlas); for (const [n, w, h] of jobs) { photo.shot(n, Math.round(w * k), Math.round(h * k)); addPicture(n, c.toDataURL('image/webp', .9)); await new Promise(r => setTimeout(r, 30)); } } catch (e) { console.warn('pictures', e); }
   try { photo?.free(); c.getContext('webgl2')?.getExtension('WEBGL_lose_context')?.loseContext(); } catch { /* nothing left to free */ }
@@ -104,14 +116,14 @@ async function run() {
 /** Makes an update visible. Things that are still to be animated keep their old look on the island. */
 function commit(u, i) {
   const v = u.view, rest = u.events.slice(i + 1), hid = new Set(rest.filter(e => e.t === 'uncover').map(e => e.tile)), bear = rest.find(e => e.t === 'bear'), snail = rest.find(e => e.t === 'trader');
-  const first = !S.v; S.v = v; S.rules?.free(); S.rules = new K.Rules(u.raw); S.lock = false;
+  const first = !S.v, old = S.v; S.v = v; old?.players.forEach((p, i) => { if (!!p.sub === !!v.players[i].sub) return; const n = v.players[i], x = i === v.you ? n.sub ? 'Ein Bot spielt jetzt für dich.' : 'Du spielst wieder selbst.' : n.sub ? `Ein Bot spielt jetzt für ${n.name}.` : `${n.name} spielt wieder selbst.`; toast(x); S.log.push({ x }); }); if (v.phase === 'over') record(v); S.rules?.free(); S.rules = new K.Rules(u.raw); S.lock = false;
   show(hid.size || bear || snail ? JSON.stringify({ ...v, tiles: v.tiles.map((t, j) => hid.has(j) ? { land: 'wolken', num: 0, hid: true } : t), bear: bear ? bear.from : v.bear, trader: snail ? snail.from : v.trader }) : u.raw, !first);
   world?.unghost(); const night = v.phase === 'wish'; if (night !== S.night) { S.night = night; world?.night(night); sound.night(night); }
   if (!S.scr) $('#hud').hidden = false; hud(); settle(); if (first) fit(); u.done = !rest.length;
 }
 const cap = (list, n) => list.slice(0, n);
 async function play(u) {
-  const { view: v, events: ev } = u, me = v.you, P = v.players, n = P.length, who = p => P[p].name, was = S.v?.offer; let i = 0; const go = () => commit(u, i);
+  const { view: v, events: ev } = u, me = v.you, P = v.players, n = P.length, us = p => p === me || (v.team?.length && v.team[p] === v.team[me]), who = p => P[p].name, was = S.v?.offer; let i = 0; const go = () => commit(u, i);
   S.lock = !!S.v; if (S.lock) hud(); // short: most updates are shown at once
   for (; i < ev.length; i++) {
     const e = ev[i], mine = e.p === me, name = e.p == null || mine ? '' : who(e.p), line = T.story(e, v); if (e.t === 'turn' && (v.turn - 1) % n === 0) S.log.push({ r: 1, x: `Runde ${v.round}` }); if (line) S.log.push({ x: line });
@@ -123,7 +135,7 @@ async function play(u) {
         const fl = cap(items, 14).map(q => { const a = q.tile != null ? world?.at_tile(q.tile) : q.edge != null ? world?.at_edge(q.edge) : [innerWidth / 2, innerHeight * .3]; return fly(q.ware, a, place(q.p, q.ware), q.n, d++ * 55); });
         await Promise.race([Promise.all(fl), sleep(1500)]); go(); if (e.short?.length) toast(`Zu wenig ${e.short.map(w => T.WARE[w]).join(' und ')} in der Bank für alle.`); break;
       }
-      case 'build': go(); sound.play({ road: 'road', pave: 'road', bridge: 'road', town: 'town', castle: 'castle' }[e.kind] || 'build'); if (!mine) await sleep(450); break;
+      case 'build': go(); sound.play({ road: 'road', pave: 'road', bridge: 'road', town: 'town', castle: 'castle', palace: 'castle' }[e.kind] || 'build'); if (!mine) await sleep(450); break;
       case 'card': go(); sound.play('card'); if (mine && e.k) news({ card: e.k, title: `Neue Karte: ${T.CARD[e.k].name}`, text: T.CARD[e.k].text, ms: 2600 }); else fly(0, [innerWidth / 2, innerHeight * .4], place(e.p), 1, 0, 'karten'); break;
       case 'play': sound.play(e.k === 'wetter' ? 'rain' : 'card'); if (!mine) { news({ card: e.k, title: `${name} spielt ${T.CARD[e.k].name}`, text: T.CARD[e.k].foe, ms: 2600 }); await sleep(700); } if (!ev.slice(i + 1).some(q => q.t === 'gain' || q.t === 'call')) go(); break;
       case 'call': sound.play('steal'); if (e.n) { await Promise.all(e.from.map((k, q) => k ? fly(e.ware, place(q, e.ware), place(e.p, e.ware), k, q * 70) : null)); } go(); toast(e.n ? T.story(e, v) : `${T.WARE[e.ware]} war leider nicht dabei.`); break;
@@ -137,6 +149,8 @@ async function play(u) {
       case 'decline': go(); if (!mine && (was?.from === me || e.p === was?.from)) { sound.play('no'); toast(`${name} möchte nicht tauschen.`); } break;
       case 'deal': go(); sound.play('deal'); { const to = e.to; e.give.forEach((n, w) => n && fly(w, place(e.from, w), place(to, w), n)); e.want.forEach((n, w) => n && fly(w, place(to, w), place(e.from, w), n, 120)); } news({ icon: 'tausch', title: e.from === me || e.to === me ? 'Getauscht!' : `${who(e.from)} und ${who(e.to)} haben getauscht`, ms: 1300 }); break;
       case 'wind': sound.play('gain'); if (mine) news({ icon: 'wind', title: 'Rückenwind!', text: `Du liegst zurück, also bekommst du ${T.goods(e.items.reduce((a, q) => (a[q.ware] += q.n, a), Array(7).fill(0)))}.`, ms: 2400 }); await Promise.all(e.items.map((q, j) => fly(q.ware, [innerWidth / 2, innerHeight * .3], place(e.p, q.ware), 1, j * 120))); go(); break;
+      case 'bloom': go(); quiet(); sound.play('win'); confetti(); v.tiles.forEach((t, j) => t.land === 'heide' && world?.pulse(j)); S.bloom = true; await sleep(900); break;
+      case 'luck': if (e.items.length) { sound.play('magic'); news({ icon: 'wuerfel', title: 'Glückspasch!', text: 'Alle bekommen 1 Karte extra.', ms: 1800 }); await Promise.race([Promise.all(e.items.map((q, j) => fly(q.ware, [innerWidth / 2, innerHeight * .3], place(q.p, q.ware), 1, j * 90))), sleep(1500)]); } go(); break;
       case 'fish': go(); sound.play('coins'); if (!mine) toast(`${name} tauscht Fische ein.`); break;
       case 'uncover': sound.play('reveal'); world?.uncover(e.tile, e.land, e.num); await sleep(950); if (e.ware != null) await fly(e.ware, world?.at_tile(e.tile), place(e.p, e.ware)); go(); break;
       case 'turn': go(); if (v.turn === 1) { sound.play('reveal'); v.tiles.forEach((t, j) => t.num && world?.pulse(j)); news({ icon: 'wuerfel', title: 'Die Zahlen sind da!', text: 'Jetzt seht ihr, welche Felder oft Ertrag bringen.', cls: 'gross', ms: 2600 }); } if (mine) { sound.play('turn'); news({ icon: 'fahne', title: 'Du bist dran!', ms: 1200, cls: 'kurz' }); } break;
@@ -144,7 +158,7 @@ async function play(u) {
       case 'event': { const q = T.EVENT[e.k]; go(); sound.play('event'); news({ icon: q.icon, title: q.name, text: q.text(e.ware), cls: 'gross', ms: 3200 }); await sleep(600); break; }
       case 'award': go(); sound.play('award'); news({ icon: 'krone', title: e.p == null ? 'Kein Wegmeister mehr' : `${mine ? 'Du bist' : name + ' ist'} jetzt ${e.k === 'weg' ? 'Wegmeister' : 'Wachmeister'}!`, text: e.p == null ? 'Der Titel ist wieder frei.' : e.k === 'weg' ? `Der längste Weg: ${v.len[e.p]}. Das sind 2 Punkte.` : 'Die meisten Wächter. Das sind 2 Punkte.', cls: 'gross', ms: 2800 }); break;
       case 'mission': go(); sound.play('award'); news({ icon: 'brief', title: 'Geheimauftrag geschafft!', text: 'Du bekommst 2 Punkte. Psst, das weißt nur du.', cls: 'gross', ms: 3000 }); break;
-      case 'over': quiet(); go(); sound.play(mine ? 'win' : 'lose'); confetti(); break;
+      case 'over': quiet(); go(); sound.play(us(e.p) ? 'win' : 'lose'); confetti(); break;
       case 'star': S.night = true; world?.night(true); sound.night(true); sound.play('magic'); world?.shooting_star(); await sleep(1900); go(); break;
       case 'wishes': close(); sound.play('magic'); news({ icon: 'stern', title: e.same && n === 2 ? `Derselbe Wunsch: ${T.WARE[e.w[me]]}!` : 'Eure Wünsche gehen in Erfüllung', text: e.same && n === 2 ? 'Jeder bekommt gleich 2 davon.' : e.w.map((w, p) => `${p === me ? 'Du' : who(p)}: ${T.WARE[w]}.`).join(' '), cls: 'gross', ms: 3000 }); await sleep(900); break;
       case 'lamb': go(); sound.play('sheep'); news({ icon: 'schaf', title: 'Ein Schaf hat sich verlaufen!', text: 'Wer es auf der Insel zuerst antippt, bekommt 2 Karten, alle anderen 1.', cls: 'gross', ms: 4200 }); break;
@@ -155,17 +169,28 @@ async function play(u) {
     }
   }
   if (!u.done) commit(u, ev.length);
+  if (S.bloom && !S.d && v.phase !== 'over') { S.bloom = false; open('bluete'); }
   if (S.letter && !S.d) { S.letter = false; open('post'); }
 }
 
 // ---------- the running game ----------
 let game, net, pending = [], count = 0;
-function begin(v) { quiet(); queue.length = 0; Object.assign(S, { v: null, mode: null, d: null, scr: null, away: false, needNow: null, needKey: null, prev: null, lastDice: null, freeAt: null, moved: false, letter: false, wait: false, night: false, lock: false }); paint(); world?.unmark(); world?.unghost(); world?.spin(false); push(v, []); screen(null); fit(); banner(); awake(); pictures(S.v.you); navigator.storage?.persist?.().catch(() => {}); }
+function begin(v) { quiet(); queue.length = 0; Object.assign(S, { v: null, mode: null, d: null, scr: null, away: false, needNow: null, needKey: null, prev: null, lastDice: null, freeAt: null, moved: false, letter: false, bloom: false, wait: false, night: false, lock: false }); paint(); world?.unmark(); world?.unghost(); world?.spin(false); push(v, []); screen(null); fit(); banner(); awake(); pictures(S.v.you); navigator.storage?.persist?.().catch(() => {}); }
 const size = () => save.tokens.length + 1, guests = () => save.tokens.map((_, i) => i + 1);
 /** Host: tell everybody what happened. */
 function publish(ack, from) {
   save.n++; save.game = game.save(); keep();
-  for (const p of guests()) net?.send(p, { k: 'state', g: save.g, n: save.n, view: game.view(p), events: game.events(p), ack: p === from ? ack : undefined }); push(game.view(0), JSON.parse(game.events(0)));
+  for (const p of guests()) net?.send(p, { k: 'state', g: save.g, n: save.n, view: game.view(p), events: game.events(p), ack: p === from ? ack : undefined }); push(game.view(0), JSON.parse(game.events(0))); bots();
+}
+let botT; /** Host: lets the computer players act one step at a time, once everybody has seen the last one. People who are asked as well get a little longer to answer first. */
+function bots() {
+  clearTimeout(botT); if (!game) return; const raw = game.bot(), v = JSON.parse(game.view(0)), o = v.phase === 'main' && v.offer, alone = v.players.every((p, i) => !i || p.bot);
+  if (!raw && !(o && v.players[o.from].bot)) return; const { p, a } = raw ? JSON.parse(raw) : { p: o.from, a: { t: 'cancel' } }; // nobody answers: the bot takes its offer back
+  const step = () => {
+    if (!game || !save) return; if (running || queue.length || document.hidden || S.gone.length || (alone && S.d && !v.players[0].sub)) return void (botT = setTimeout(step, 250)); // alone: an open window is a pause
+    try { game.act(p, JSON.stringify(a)); } catch (e) { return console.error(e); } publish();
+  };
+  botT = setTimeout(step, !raw ? 4e4 : a.t === 'decline' && v.players[o.from].bot ? 350 : a.t === 'accept' ? v.offer?.to.some(q => !v.players[q].bot) ? 5000 : 1300 : a.t === 'end' ? 500 : 800);
 }
 const full = (p, ack) => net?.send(p, { k: 'state', g: save.g, n: save.n, view: game.view(p), full: true, ack });
 function refused(msg) { world?.unghost(); sound.play('no'); toast(msg); S.wait = false; if (S.v) { hud(); settle(); } }
@@ -175,6 +200,9 @@ api.act = a => {
   if (!S.online) return refused('Gerade keine Verbindung. Einen Moment …');
   const m = { k: 'act', id: me + '-' + ++count, a }; pending.push(m); S.wait = true; hud(); net.send(m);
 };
+/** A bot sits in for somebody, or gives the seat back. Guests ask for their own seat only. */
+api.sub = (on, p = S.v.you) => { if (!save) return; if (S.role === 'host') { if (game.sub(p, on)) { publish(); links(); } } else if (!S.online) refused('Gerade keine Verbindung. Einen Moment …'); else net.send({ k: 'sub', on }); };
+const sits = p => !!(game && JSON.parse(game.view(0)).players[p]?.sub);
 const me = random();
 const playing = p => save && game && !S.scr && p < size();
 const hostCb = () => ({
@@ -182,6 +210,7 @@ const hostCb = () => ({
   join({ seat, name, token }) { S.seats[seat - 1] = { name: clean(name) || 'Gast', token, on: true }; S.freed = S.freed?.filter(p => p !== seat); if (playing(seat)) { save.tokens[seat - 1] = token; keep(); full(seat); } if (S.d?.n === 'tablet' && S.d.s.p === seat) close(); links(); },
   online(seat, on) { const q = S.seats[seat - 1]; if (q) q.on = on; if (!on && S.scr === 'lobby') { S.seats[seat - 1] = null; net?.freeSeat(seat, false); } links(); }, // before the game nobody has to wait for somebody who left
   message(seat, m) {
+    if (m?.k === 'sub' && playing(seat)) return api.sub(!!m.on, seat);
     if (m?.k !== 'act' || !playing(seat) || typeof m.id !== 'string' || m.id.length > 60 || !m.a || typeof m.a !== 'object') return; if (save.ids.includes(m.id)) return full(seat, m.id);
     try { const a = JSON.stringify(m.a); if (a.length > 3000) return; game.act(seat, a); } catch (e) { return net.send(seat, { k: 'no', id: m.id, msg: String(e.message || e) }); }
     save.ids = [...save.ids, m.id].slice(-100); publish(m.id, seat);
@@ -189,11 +218,11 @@ const hostCb = () => ({
 });
 /** Host: who is here? Everybody hears about it. */
 function links() {
-  const n = S.v && save && !S.scr ? size() : S.set.count, seats = Array.from({ length: n - 1 }, (_, i) => S.seats[i]); S.gone = seats.flatMap((q, i) => q?.on ? [] : [i + 1]); S.online = !S.gone.length;
-  seats.forEach((q, i) => q?.on && net?.send(i + 1, S.scr ? { k: 'lobby', name: S.set.name, names: api.names() } : { k: 'weg', p: S.gone })); banner(); if (S.scr === 'lobby' || S.scr === 'neu') screen(); if (S.d?.n === 'tablet') paint();
+  const n = S.v && save && !S.scr ? size() : S.set.count, seats = Array.from({ length: n - 1 }, (_, i) => S.seats[i]); S.gone = seats.flatMap((q, i) => q?.on || (S.v && !S.scr && sits(i + 1)) ? [] : [i + 1]); S.online = !S.gone.length;
+  seats.forEach((q, i) => q?.on && net?.send(i + 1, S.scr ? { k: 'lobby', name: S.set.name, names: api.names(), bots: S.set.bots, team: api.sides() } : { k: 'weg', p: S.gone })); banner(); if (S.scr === 'lobby' || S.scr === 'neu') screen(); if (S.d?.n === 'tablet') paint();
 }
-api.names = () => [S.set.name || 'Du', ...Array.from({ length: S.set.count - 1 }, (_, i) => S.seats[i]?.on ? S.seats[i].name : null)];
-api.ready = () => S.role === 'host' && !!net && api.names().every(Boolean); api.fields = (n, target) => K.fields(n, target);
+api.names = () => [S.set.name || 'Du', ...Array.from({ length: S.set.count - 1 }, (_, i) => S.seats[i]?.on ? S.seats[i].name : null), ...botNames()];
+api.ready = () => S.role === 'host' && (!!net || S.set.count === 1) && api.names().every(Boolean); api.share = t => api.teams() ? Math.ceil(t / (total() / 2)) : t; api.fields = t => K.fields(total(), api.share(t), S.set.form);
 const clean = s => typeof s === 'string' ? s.replace(/\s+/g, ' ').trim().slice(0, 16) : '';
 const guestCb = () => ({
   status(s) {
@@ -202,7 +231,7 @@ const guestCb = () => ({
     if (S.scr === 'join') { S.join.msg = { suchen: 'Ich suche das Spiel …', voll: 'In diesem Spiel ist kein Platz frei. Auf dem ersten Tablet hilft: Menü, Anderes Tablet.', fehler: 'Das klappt gerade nicht. Ist das WLAN an?', getrennt: 'Verbindung verloren, ich versuche es weiter …', verbunden: 'Gefunden!' }[s]; S.join.bad = s === 'voll' || s === 'fehler'; if (s === 'voll') { S.join.busy = false; net.close(); net = null; } screen(); }
   },
   message(m) {
-    if (m?.k === 'lobby') { S.lobby.names = (Array.isArray(m.names) ? m.names.slice(0, 6) : [m.name, S.set.name]).map(n => clean(n) || null); if (S.scr === 'join' || S.scr === 'lobby') screen('lobby'); return; }
+    if (m?.k === 'lobby') { S.lobby.names = (Array.isArray(m.names) ? m.names.slice(0, 6) : [m.name, S.set.name]).map(n => clean(n) || null); S.lobby.bots = +m.bots || 0; S.lobby.team = Array.isArray(m.team) ? m.team.slice(0, 6).map(Number) : []; if (S.scr === 'join' || S.scr === 'lobby') screen('lobby'); return; }
     if (m?.k === 'weg') { S.gone = Array.isArray(m.p) ? m.p.filter(p => S.v?.players[p] && p !== S.v.you) : []; banner(); return; }
     if (m?.k === 'no') { pending = pending.filter(p => p.id !== m.id); if (!pending.length) S.wait = false; refused(String(m.msg || 'Das geht gerade nicht.').slice(0, 200)); return; }
     if (m?.k !== 'state' || typeof m.view !== 'string' || typeof m.g !== 'string') return; if (m.ack) { const i = pending.findIndex(p => p.id === m.ack); if (i >= 0) pending.splice(0, i + 1); } if (!pending.length) S.wait = false;
@@ -219,26 +248,27 @@ function banner() {
   bannerT = setTimeout(() => {
     if (!S.v) return; const host = S.role === 'host', gone = S.gone.filter(p => S.v.players[p]).map(p => S.v.players[p].name); el.hidden = false;
     const text = host ? `Verbindung zu ${T.und(gone)} wird gesucht … Code: ${S.code}` : S.online ? `${T.und(gone)} ${gone.length > 1 ? 'sind' : 'ist'} gerade nicht verbunden.` : S.link === 'voll' ? 'Dieses Tablet wurde abgemeldet.' : S.link === 'fehler' ? 'Kein Internet. Ich versuche es weiter …' : `Verbindung zu ${S.v.players[0].name} wird gesucht …`;
-    el.innerHTML = h`<i>${svg('funk')}</i><span>${text}</span>`.s;
+    el.innerHTML = h`<i>${svg('funk')}</i><span>${text}</span>${host && gone.length ? h`<button type="button" class="b" data-a="ersatz">Bot springt ein</button>` : ''}`.s;
   }, 1200);
 }
 
 api.fresh = () => { leave(); S.role = 'host'; };
 /** Opens the room, or keeps it when the same people play again. */
 api.host = () => {
+  if (S.set.count === 1) return screen('lobby');
   if (net) S.seats.forEach((q, i) => { if (q && !q.on) { S.seats[i] = null; net.freeSeat(i + 1, false); } }); else { S.code = newCode(); S.seats = []; save = null; net = new Host(S.code, Array(S.set.count - 1).fill(null), hostCb()); }
   S.lobby = {}; screen('lobby'); net.seats(S.set.count - 1); S.seats.length = Math.min(S.seats.length, S.set.count - 1); links(); fit();
 };
 api.begin = () => {
   if (!api.ready()) return toast('Es fehlt noch ein Tablet.'); const used = new Set(), names = api.names().map(n => { let k = n; for (let i = 2; used.has(k); i++) k = `${n.slice(0, 14)} ${i}`; used.add(k); return k; });
-  net.seats(S.set.count - 1); S.seats.length = S.set.count - 1; if (save && isOver(save)) store(keyOf(save), null); game?.free(); game = new K.Game(JSON.stringify({ names, ext: S.set.ext, target: api.target(), seed: crypto.getRandomValues(new Uint32Array(1))[0] }));
-  save = { role: 'host', code: S.code, tokens: S.seats.map(q => q.token), g: random(), n: 0, ids: [], game: game.save() }; S.log = []; keep(); guests().forEach(p => full(p)); begin(game.view(0)); links();
+  if (S.set.count === 1) { net?.close(); net = null; S.code = newCode(); } net?.seats(S.set.count - 1); S.seats.length = S.set.count - 1; if (save && isOver(save)) store(keyOf(save), null); game?.free(); game = new K.Game(JSON.stringify({ names, ext: S.set.ext, target: api.target(), bots: S.set.bots, level: S.set.skill, team: api.sides(), form: S.set.form, seed: crypto.getRandomValues(new Uint32Array(1))[0] }));
+  save = { role: 'host', code: S.code, tokens: S.seats.map(q => q.token), g: random(), n: 0, ids: [], game: game.save() }; S.log = []; keep(); guests().forEach(p => full(p)); begin(game.view(0)); links(); bots();
 };
 api.join = () => { const code = S.join.code || ''; if (code.length !== 5) return toast('Der Code hat 5 Buchstaben.'); if (S.join.busy && net) return; leave(); S.role = 'guest'; S.code = code; S.set.seat ||= random(); S.token = saves().find(q => q.role === 'guest' && q.code === code)?.token || S.set.seat; store(SET, S.set); save = null; S.join = { code, busy: true }; S.lobby = {}; net = new Guest(code, S.token, S.set.name, guestCb()); screen('join'); };
 api.resume = g => {
   save = saves().find(q => q.g === g); if (!save) return home(); leave(); save.left = false; S.role = save.role; S.code = save.code; S.token = save.token; S.log = save.log || []; pending = []; S.lobby = {};
   try {
-    if (S.role === 'host') { save.tokens = seatTokens(save); game = K.Game.load(save.game); S.seats = save.tokens.map(token => ({ token, on: false })); S.gone = guests(); begin(game.view(0)); net = new Host(S.code, save.tokens, hostCb()); }
+    if (S.role === 'host') { save.tokens = seatTokens(save); game = K.Game.load(save.game); S.seats = save.tokens.map(token => ({ token, on: false })); S.gone = guests().filter(p => !sits(p)); begin(game.view(0)); if (guests().length) net = new Host(S.code, save.tokens, hostCb()); links(); bots(); }
     else { begin(save.view); net = new Guest(S.code, S.token, S.set.name || 'Gast', guestCb()); } keep();
   } catch (e) { console.error(e); save = null; home(); toast('Das gespeicherte Spiel lässt sich leider nicht öffnen.'); }
 };
